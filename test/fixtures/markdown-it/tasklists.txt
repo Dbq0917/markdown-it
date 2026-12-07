@@ -1,0 +1,162 @@
+basic task list
+.
+- [ ] todo
+- [x] done
+- [X] capital
+- plain item
+.
+<ul>
+<li class="task-list-item"><input type="checkbox" disabled=""> todo</li>
+<li class="task-list-item"><input type="checkbox" disabled="" checked=""> done</li>
+<li class="task-list-item"><input type="checkbox" disabled="" checked=""> capital</li>
+<li>plain item</li>
+</ul>
+.
+
+ordered list is not a task list
+.
+1. [ ] ordered item
+2. [x] second
+.
+<ol>
+<li>[ ] ordered item</li>
+<li>[x] second</li>
+</ol>
+.
+
+marker glued to text is not a marker
+.
+- [ ]not marker
+- [x]neither
+.
+<ul>
+<li>[ ]not marker</li>
+<li>[x]neither</li>
+</ul>
+.
+
+bracket pair followed by parenthesis is a link
+.
+- [ ](url) link
+- [x](u) link too
+- [x][ref]
+.
+<ul>
+<li><a href="url"> </a> link</li>
+<li><a href="u">x</a> link too</li>
+<li>[x][ref]</li>
+</ul>
+.
+
+tasks inside blockquote
+.
+> - [ ] quoted task
+> - [x] quoted done
+.
+<blockquote>
+<ul>
+<li class="task-list-item"><input type="checkbox" disabled=""> quoted task</li>
+<li class="task-list-item"><input type="checkbox" disabled="" checked=""> quoted done</li>
+</ul>
+</blockquote>
+.
+
+nested bullet lists
+.
+- [ ] outer
+  - [x] inner
+- plain
+.
+<ul>
+<li class="task-list-item"><input type="checkbox" disabled=""> outer
+<ul>
+<li class="task-list-item"><input type="checkbox" disabled="" checked=""> inner</li>
+</ul>
+</li>
+<li>plain</li>
+</ul>
+.
+
+checkbox only on first paragraph
+.
+- [ ] first paragraph
+
+  second paragraph
+.
+<ul>
+<li class="task-list-item">
+<p><input type="checkbox" disabled=""> first paragraph</p>
+<p>second paragraph</p>
+</li>
+</ul>
+.
+
+documents without markers stay unchanged
+.
+- plain
+
+text
+.
+<ul>
+<li>plain</li>
+</ul>
+<p>text</p>
+.
+
+marker at end of item
+.
+- [ ]
+- [x]
+.
+<ul>
+<li class="task-list-item"><input type="checkbox" disabled=""></li>
+<li class="task-list-item"><input type="checkbox" disabled="" checked=""></li>
+</ul>
+.
+
+invalid bracket contents are text
+.
+- [] empty
+- [  ] two spaces
+- [@] other char
+.
+<ul>
+<li>[] empty</li>
+<li>[  ] two spaces</li>
+<li>[@] other char</li>
+</ul>
+.
+
+escaped markers are text
+.
+- \[ ] escaped
+- \[x] escaped x
+.
+<ul>
+<li>[ ] escaped</li>
+<li>[x] escaped x</li>
+</ul>
+.
+
+ordered nested inside bullet stays plain
+.
+- [ ] outer task
+  1. [x] not a task
+.
+<ul>
+<li class="task-list-item"><input type="checkbox" disabled=""> outer task
+<ol>
+<li>[x] not a task</li>
+</ol>
+</li>
+</ul>
+.
+
+marker followed by inline code
+.
+- [ ] `code` after
+.
+<ul>
+<li class="task-list-item"><input type="checkbox" disabled=""> <code>code</code> after</li>
+</ul>
+.

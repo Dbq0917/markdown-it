@@ -9,6 +9,7 @@ import r_linkify from './rules_core/linkify.ts'
 import r_replacements from './rules_core/replacements.ts'
 import r_smartquotes from './rules_core/smartquotes.ts'
 import r_text_join from './rules_core/text_join.ts'
+import r_tasklist from './rules_core/tasklist.ts'
 
 const _rules: Array<[
   name: string,
@@ -23,7 +24,10 @@ const _rules: Array<[
   ['smartquotes', r_smartquotes],
   // `text_join` finds `text_special` tokens (for escape sequences)
   // and joins them with the rest of the text
-  ['text_join', r_text_join]
+  ['text_join', r_text_join],
+  // `tasklist` turns `[ ]`/`[x]` markers at the start of bullet list
+  // items into checkbox tokens, after all inline processing is finished
+  ['tasklist', r_tasklist]
 ]
 
 /**

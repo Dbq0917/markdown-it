@@ -52,7 +52,8 @@ export default {
         'block',
         'strip_references',
         'inline',
-        'text_join'
+        'text_join',
+        'tasklist'
       ]
     },
 
