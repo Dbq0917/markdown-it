@@ -806,3 +806,93 @@ a | b
 1 | 2</li>
 </ul>
 .
+
+A pipe inside an inline code span does not split the cell:
+.
+| h1 | h2 |
+|---|---|
+| `a|b` | c |
+.
+<table>
+<thead>
+<tr>
+<th>h1</th>
+<th>h2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a|b</code></td>
+<td>c</td>
+</tr>
+</tbody>
+</table>
+.
+
+A piped command inside an inline code span stays one cell, with its spaces:
+.
+| h1 | h2 |
+|---|---|
+| `ps aux | grep node` | desc |
+.
+<table>
+<thead>
+<tr>
+<th>h1</th>
+<th>h2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ps aux | grep node</code></td>
+<td>desc</td>
+</tr>
+</tbody>
+</table>
+.
+
+Multiple code spans with pipes in one cell keep a single boundary:
+.
+| h1 | h2 |
+|---|---|
+| a `b | c` d `e | f` g | h |
+.
+<table>
+<thead>
+<tr>
+<th>h1</th>
+<th>h2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a <code>b | c</code> d <code>e | f</code> g</td>
+<td>h</td>
+</tr>
+</tbody>
+</table>
+.
+
+An escaped backslash before a delimiter pipe does not leak into the next cell:
+.
+| h1 | h2 | h3 |
+|---|---|---|
+| a\\ | b | c |
+.
+<table>
+<thead>
+<tr>
+<th>h1</th>
+<th>h2</th>
+<th>h3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a\</td>
+<td>b</td>
+<td>c</td>
+</tr>
+</tbody>
+</table>
+.

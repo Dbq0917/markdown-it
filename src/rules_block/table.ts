@@ -18,34 +18,182 @@ function getLine (state: StateBlock, line: number) {
   return state.src.slice(pos, max)
 }
 
+// Split a table row into cell source strings.
+//
+// The split has to agree, for every cell, with what the inline parser will
+// later produce, regardless of the output format:
+//
+// - A backslash-escaped pipe ('\|') is a literal pipe and never a delimiter.
+//   Escape state is local to a cell, so a backslash at the end of one cell
+//   cannot affect the delimiter of the next one.
+// - A pipe inside a backtick code span ('`a|b`') is content, not a delimiter,
+//   because the inline parser keeps the span together as one code token.
+//
+// Both passes are linear and rows without any backtick take the same cheap
+// path as before, so plain text tables keep their previous performance.
 function escapedSplit (str: string) {
+  const max = str.length
+  // Fast path: no backticks means only backslash escapes matter, and the
+  // original single-pass logic is sufficient and allocation-light.
+  if (str.indexOf('`') === -1) {
+    return splitOnPipes(str)
+  }
+
+  // Locate code spans with the same matching logic as the inline backtick
+  // rule, so a pipe inside a span is treated as content here too.
+  //
+  // Only an unescaped backtick can open a span (the inline escape rule runs
+  // first and consumes an escaped one). The search for a closer, however, is
+  // the backtick rule's raw indexOf scan, which can land on an escaped run.
+  // `lastRuns` maps each run length to the position of its last occurrence and
+  // is built over the raw source, exactly like buildLastRuns() in backticks.ts.
+  const lastRuns: Record<number, number> = {}
+  {
+    let scan = 0
+    while ((scan = str.indexOf('`', scan)) !== -1) {
+      const runStart = scan
+      while (str.charCodeAt(++scan) === 0x60/* ` */) { /* measure run */ }
+      lastRuns[scan - runStart] = runStart
+    }
+  }
+
+  // Half-open content ranges [contentStart, closerStart) of matched spans,
+  // pushed in source order.
+  const ranges: Array<[number, number]> = []
+  let pos = 0
+
+  while (pos < max) {
+    const ch = str.charCodeAt(pos)
+
+    if (ch !== 0x60/* ` */ || isBacktickEscaped(str, pos)) {
+      pos++
+      continue
+    }
+
+    const openerStart = pos
+    let runEnd = pos + 1
+    while (runEnd < max && str.charCodeAt(runEnd) === 0x60/* ` */) {
+      runEnd++
+    }
+    const openerLength = runEnd - pos
+    let nextPos = runEnd
+
+    if ((lastRuns[openerLength] ?? -1) >= runEnd) {
+      let matchEnd = runEnd
+      let matchStart
+
+      while ((matchStart = str.indexOf('`', matchEnd)) !== -1 && matchStart < max) {
+        matchEnd = matchStart + 1
+        while (str.charCodeAt(matchEnd) === 0x60/* ` */) {
+          matchEnd++
+        }
+
+        if (matchEnd > max) { break }
+
+        if (matchEnd - matchStart === openerLength) {
+          ranges.push([runEnd, matchStart])
+          nextPos = matchEnd
+          break
+        }
+      }
+    }
+
+    pos = nextPos
+  }
+
+  // Split on unescaped pipes outside any matched code span. The range index
+  // only moves forward, so membership checks over the whole row stay O(n).
+  const result = []
+  let lastPos = 0
+  let current = ''
+  let rangeIndex = 0
+  let isEscaped = false
+
+  for (let pos = 0; pos < max; pos++) {
+    const ch = str.charCodeAt(pos)
+
+    // Advance over spans that already ended before this position.
+    while (rangeIndex < ranges.length && ranges[rangeIndex][1] <= pos) {
+      rangeIndex++
+    }
+    const insideCodeSpan =
+      rangeIndex < ranges.length && ranges[rangeIndex][0] <= pos
+
+    if (ch === 0x7c/* | */) {
+      if (insideCodeSpan) {
+        // A pipe inside a code span is always cell content. If it was written
+        // as '\|', the same backslash the inline escape rule would remove has
+        // to be dropped here too, so the cell source renders identically in
+        // every output format. An even backslash run ('\\|') keeps one '\'.
+        if (isEscaped || str.charCodeAt(pos - 1) === 0x5c/* \ */) {
+          // A backslash directly before the pipe is consumed: '\|' loses it,
+          // while an even run keeps every paired, non-escaping backslash.
+          current += str.substring(lastPos, pos - 1)
+          lastPos = pos
+        }
+      } else {
+        if (isEscaped) {
+          // Escaped pipe outside a span, '\|': drop the backslash, keep pipe.
+          current += str.substring(lastPos, pos - 1)
+          lastPos = pos
+        } else {
+          // pipe separating cells
+          result.push(current + str.substring(lastPos, pos))
+          current = ''
+          lastPos = pos + 1
+        }
+      }
+    }
+
+    // A backslash flips the escape flag, any other character clears it. The
+    // flag is computed over the raw source everywhere; it only decides whether
+    // a following pipe keeps a backslash, never whether the pipe splits.
+    isEscaped = (ch === 0x5c/* \ */ && !isEscaped)
+  }
+
+  result.push(current + str.substring(lastPos))
+
+  return result
+}
+
+// True when the backtick at `index` is preceded by an odd run of backslashes
+// and therefore consumed by the inline escape rule instead of opening a span.
+function isBacktickEscaped (str: string, index: number): boolean {
+  let count = 0
+  for (let pos = index - 1; pos >= 0 && str.charCodeAt(pos) === 0x5c/* \ */; pos--) {
+    count++
+  }
+  return count % 2 === 1
+}
+
+// Split a row containing no backtick code spans. Backslash-escaped pipes are
+// kept as content; the escape flag resets on every other character so it can
+// never leak across a cell boundary.
+function splitOnPipes (str: string) {
   const result = []
   const max = str.length
 
   let pos = 0
-  let ch = str.charCodeAt(pos)
-  let isEscaped = false
   let lastPos = 0
   let current = ''
+  let isEscaped = false
 
   while (pos < max) {
-    if (ch === 0x7c/* | */) {
-      if (!isEscaped) {
-        // pipe separating cells, '|'
-        result.push(current + str.substring(lastPos, pos))
-        current = ''
-        lastPos = pos + 1
-      } else {
-        // escaped pipe, '\|'
-        current += str.substring(lastPos, pos - 1)
-        lastPos = pos
-      }
+    const ch = str.charCodeAt(pos)
+
+    if (ch === 0x7c/* | */ && !isEscaped) {
+      // pipe separating cells
+      result.push(current + str.substring(lastPos, pos))
+      current = ''
+      lastPos = pos + 1
+    } else if (ch === 0x7c/* | */) {
+      // escaped pipe, '\|': drop the backslash and keep the pipe
+      current += str.substring(lastPos, pos - 1)
+      lastPos = pos
     }
 
-    isEscaped = (ch === 0x5c/* \ */)
+    isEscaped = (ch === 0x5c/* \ */ && !isEscaped)
     pos++
-
-    ch = str.charCodeAt(pos)
   }
 
   result.push(current + str.substring(lastPos))
